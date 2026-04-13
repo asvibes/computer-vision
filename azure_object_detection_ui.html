@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vision Detect — Azure Object Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0c0c10;
+  --bg2:       #13131a;
+  --bg3:       #1c1c26;
+  --surface:   #22222e;
+  --surface2:  #2a2a38;
+  --border:    rgba(255,255,255,0.07);
+  --border2:   rgba(255,255,255,0.13);
+  --text:      #f0efe8;
+  --text2:     #9998a8;
+  --text3:     #5e5d72;
+  --gold:      #d4a853;
+  --gold2:     #f0c878;
+  --gold-dim:  rgba(212,168,83,0.12);
+  --teal:      #3ecfa0;
+  --teal-dim:  rgba(62,207,160,0.10);
+  --red:       #e05858;
+  --red-dim:   rgba(224,88,88,0.10);
+  --blue:      #5b9cf6;
+  --blue-dim:  rgba(91,156,246,0.10);
+  --r:         10px;
+  --r-sm:      7px;
+  --font:      'DM Sans', sans-serif;
+  --mono:      'Space Mono', monospace;
+  --sidebar-w: 320px;
+}
+
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+
+/* ─── Layout ─── */
+.app { display: grid; grid-template-rows: 56px 1fr; height: 100vh; overflow: hidden; }
+
+/* ─── Topbar ─── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 28px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  position: relative; z-index: 10;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark {
+  width: 32px; height: 32px; background: var(--gold); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.brand-mark svg { width: 17px; height: 17px; }
+.brand-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.2px; }
+.brand-sub  { font-size: 10px; color: var(--text3); letter-spacing: 0.8px; text-transform: uppercase; margin-top: 1px; }
+.top-pills  { display: flex; align-items: center; gap: 8px; }
+.top-pill   {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase;
+  padding: 4px 12px; border-radius: 20px;
+  border: 1px solid var(--border2); color: var(--text3);
+}
+.top-pill.live { border-color: rgba(62,207,160,0.35); color: var(--teal); background: var(--teal-dim); }
+.dot { width: 6px; height: 6px; background: var(--teal); border-radius: 50%; display: inline-block; margin-right: 4px; animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ─── Body Split ─── */
+.body { display: grid; grid-template-columns: var(--sidebar-w) 1fr; overflow: hidden; }
+
+/* ─── Sidebar ─── */
+.sidebar {
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 0 0 20px;
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 2px; }
+
+.sidebar-section { padding: 22px 22px 0; }
+.sidebar-section + .sidebar-section { padding-top: 18px; }
+
+.sec-label {
+  font-size: 9px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase;
+  color: var(--text3); margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+.sec-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.field:last-child { margin-bottom: 0; }
+.field-label { font-size: 11px; font-weight: 500; color: var(--text2); }
+
+.field-input, .field-textarea {
+  width: 100%; padding: 9px 12px;
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: var(--r-sm); color: var(--text);
+  font-family: var(--mono); font-size: 11px;
+  outline: none; transition: border-color .15s, background .15s;
+}
+.field-input:focus, .field-textarea:focus {
+  border-color: var(--gold); background: var(--surface);
+}
+.field-textarea { resize: none; }
+.field-hint { font-size: 10px; color: var(--text3); line-height: 1.4; }
+
+.mode-tabs { display: flex; gap: 1px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r-sm); padding: 3px; margin-bottom: 14px; }
+.mode-tab {
+  flex: 1; padding: 7px; background: transparent;
+  border: none; border-radius: 5px;
+  font-family: var(--font); font-size: 12px; font-weight: 500;
+  color: var(--text3); cursor: pointer; transition: all .15s; text-align: center;
+}
+.mode-tab.active { background: var(--surface2); color: var(--text); }
+
+.upload-zone {
+  border: 2px dashed var(--border2); border-radius: var(--r);
+  padding: 26px 16px; text-align: center; cursor: pointer;
+  transition: all .18s; background: var(--bg3);
+  position: relative; overflow: hidden;
+}
+.upload-zone:hover, .upload-zone.drag {
+  border-color: var(--gold); background: var(--gold-dim);
+}
+.upload-zone svg { width: 26px; height: 26px; color: var(--text3); margin: 0 auto 8px; display: block; }
+.upload-zone p  { font-size: 12px; color: var(--text3); line-height: 1.6; }
+.upload-zone span { color: var(--gold); font-weight: 500; }
+.upload-zone input { display: none; }
+
+.preview-wrap { margin-top: 10px; position: relative; border-radius: var(--r-sm); overflow: hidden; }
+.preview-img  { width: 100%; max-height: 150px; object-fit: cover; display: none; }
+.preview-clear {
+  position: absolute; top: 6px; right: 6px;
+  width: 22px; height: 22px; background: rgba(0,0,0,.7); border: none;
+  border-radius: 50%; color: var(--text2); cursor: pointer; font-size: 13px;
+  display: none; align-items: center; justify-content: center;
+}
+
+.feature-checks { display: flex; flex-direction: column; gap: 8px; }
+.check-row { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.check-box {
+  width: 16px; height: 16px; border-radius: 4px;
+  border: 1px solid var(--border2); background: var(--bg3);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .12s;
+}
+.check-box.checked { background: var(--gold); border-color: var(--gold); }
+.check-box.checked::after { content: ''; width: 8px; height: 5px; border-left: 1.5px solid #000; border-bottom: 1.5px solid #000; transform: rotate(-45deg) translateY(-1px); display: block; }
+.check-label { font-size: 12px; color: var(--text2); }
+
+.divider { height: 1px; background: var(--border); margin: 14px 22px; }
+
+.run-btn {
+  margin: 16px 22px 0;
+  width: calc(100% - 44px);
+  padding: 13px;
+  background: var(--gold); border: none; border-radius: var(--r-sm);
+  font-family: var(--font); font-size: 13px; font-weight: 600;
+  color: #0c0c10; cursor: pointer; letter-spacing: 0.2px;
+  transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.run-btn:hover:not(:disabled) { background: var(--gold2); transform: translateY(-1px); box-shadow: 0 4px 20px rgba(212,168,83,0.3); }
+.run-btn:active:not(:disabled) { transform: translateY(0); }
+.run-btn:disabled { opacity: .45; cursor: not-allowed; }
+.run-btn .spinner { width: 14px; height: 14px; border: 2px solid rgba(12,12,16,0.25); border-top-color: #0c0c10; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+.run-btn.loading .spinner { display: block; }
+.run-btn.loading .btn-label { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── Main panel ─── */
+.main { display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+
+.main-header {
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg2); flex-shrink: 0;
+}
+.main-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.main-meta  { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+.main-actions { display: flex; gap: 8px; }
+.action-btn {
+  padding: 6px 14px; background: transparent;
+  border: 1px solid var(--border2); border-radius: var(--r-sm);
+  font-family: var(--font); font-size: 11px; color: var(--text3);
+  cursor: pointer; transition: all .12s;
+}
+.action-btn:hover { background: var(--surface); color: var(--text2); }
+
+.results-scroll { flex: 1; overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 22px; }
+.results-scroll::-webkit-scrollbar { width: 4px; }
+.results-scroll::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 2px; }
+
+/* ─── Placeholder ─── */
+.placeholder {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 80px 40px; opacity: .4;
+}
+.placeholder-ring {
+  width: 64px; height: 64px; border-radius: 50%;
+  border: 2px solid var(--border2);
+  display: flex; align-items: center; justify-content: center;
+}
+.placeholder p { font-size: 13px; color: var(--text3); text-align: center; line-height: 1.7; max-width: 240px; }
+
+/* ─── Stats row ─── */
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.stat-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 14px 16px;
+  position: relative; overflow: hidden;
+  animation: fadeUp .3s ease both;
+}
+.stat-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: var(--gold); opacity: 0.6;
+}
+.stat-val { font-size: 24px; font-weight: 600; color: var(--text); font-family: var(--mono); line-height: 1; }
+.stat-lbl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; margin-top: 5px; }
+
+/* ─── Caption ─── */
+.caption-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-left: 3px solid var(--gold); border-radius: var(--r-sm);
+  padding: 16px 18px; animation: fadeUp .3s .05s ease both;
+}
+.caption-text { font-size: 15px; color: var(--text); line-height: 1.65; font-style: italic; font-weight: 300; }
+.caption-conf { font-size: 10px; color: var(--text3); font-family: var(--mono); margin-top: 8px; }
+
+/* ─── Objects ─── */
+.block-title {
+  font-size: 9px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text3);
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+}
+.block-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.objects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.obj-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 13px; cursor: default; transition: border-color .15s, transform .15s;
+  animation: fadeUp .3s ease both;
+}
+.obj-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.obj-head  { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.obj-dot   { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.obj-name  { font-size: 13px; font-weight: 600; color: var(--text); text-transform: capitalize; }
+.conf-bar  { height: 2px; background: var(--surface2); border-radius: 1px; margin-bottom: 6px; overflow: hidden; }
+.conf-fill { height: 100%; border-radius: 1px; transition: width .7s cubic-bezier(.2,.8,.2,1); }
+.obj-conf  { font-size: 10px; color: var(--text3); font-family: var(--mono); }
+.obj-rect  { font-size: 9px; color: var(--text3); font-family: var(--mono); margin-top: 4px; }
+
+/* ─── Tags ─── */
+.tags-cloud { display: flex; flex-wrap: wrap; gap: 7px; }
+.tag {
+  padding: 5px 12px; border-radius: 20px;
+  font-size: 11px; font-weight: 500;
+  background: var(--surface); border: 1px solid var(--border2);
+  color: var(--text2); cursor: default; transition: all .13s;
+  animation: fadeUp .3s ease both;
+}
+.tag:hover { background: var(--gold-dim); border-color: rgba(212,168,83,0.4); color: var(--gold); }
+
+/* ─── JSON ─── */
+.json-block {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.json-header {
+  padding: 10px 16px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.json-title { font-size: 10px; font-weight: 600; color: var(--text3); letter-spacing: 0.5px; text-transform: uppercase; }
+.json-copy  {
+  font-size: 10px; color: var(--text3); background: transparent;
+  border: 1px solid var(--border2); border-radius: 4px; padding: 3px 10px;
+  cursor: pointer; font-family: var(--font); transition: all .12s;
+}
+.json-copy:hover { color: var(--text2); }
+.json-body  { padding: 16px; max-height: 280px; overflow-y: auto; }
+.json-body::-webkit-scrollbar { width: 3px; }
+.json-body::-webkit-scrollbar-thumb { background: var(--surface2); }
+.json-pre   { font-family: var(--mono); font-size: 10px; color: rgba(240,239,232,0.7); line-height: 1.8; white-space: pre-wrap; }
+
+/* ─── Error ─── */
+.error-card {
+  background: var(--red-dim); border: 1px solid rgba(224,88,88,.2);
+  border-radius: var(--r-sm); padding: 16px 18px;
+  animation: fadeUp .2s ease both;
+}
+.error-card p { font-size: 13px; color: var(--red); line-height: 1.5; }
+
+/* ─── Canvas overlay ─── */
+.canvas-wrap { position: relative; border-radius: var(--r); overflow: hidden; border: 1px solid var(--border); background: #000; }
+.detect-canvas { width: 100%; display: block; max-height: 420px; object-fit: contain; }
+.canvas-label {
+  position: absolute; top: 10px; left: 10px;
+  background: rgba(0,0,0,.7); backdrop-filter: blur(8px);
+  color: var(--text2); font-size: 9px; font-weight: 700; letter-spacing: .8px;
+  text-transform: uppercase; padding: 5px 12px; border-radius: 20px;
+  border: 1px solid var(--border2);
+}
+
+@keyframes fadeUp { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── Topbar ── -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 17 17" fill="none" stroke="#0c0c10" stroke-width="1.6" stroke-linecap="round">
+          <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.2"/>
+          <rect x="10" y="1.5" width="5.5" height="5.5" rx="1.2"/>
+          <rect x="1.5" y="10" width="5.5" height="5.5" rx="1.2"/>
+          <rect x="10" y="10" width="5.5" height="5.5" rx="1.2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">Vision Detect</div>
+        <div class="brand-sub">Azure Computer Vision · v3.2</div>
+      </div>
+    </div>
+    <div class="top-pills">
+      <div class="top-pill">Objects · Tags · Description</div>
+      <div class="top-pill live"><span class="dot"></span>API Ready</div>
+    </div>
+  </div>
+
+  <!-- ── Body ── -->
+  <div class="body">
+
+    <!-- ── Sidebar ── -->
+    <div class="sidebar">
+
+      <div class="sidebar-section">
+        <div class="sec-label">Azure Credentials</div>
+        <div class="field">
+          <div class="field-label">API Key</div>
+          <input class="field-input" id="apiKey" type="password" placeholder="Paste your subscription key…" autocomplete="off">
+          <div class="field-hint">Found in Azure Portal → Keys and Endpoint → KEY 1 or KEY 2.</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Endpoint URL</div>
+          <input class="field-input" id="endpoint" type="text" placeholder="https://YOUR_NAME.cognitiveservices.azure.com/">
+          <div class="field-hint">Include the trailing slash.</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="sidebar-section">
+        <div class="sec-label">Image Source</div>
+        <div class="mode-tabs">
+          <button class="mode-tab active" id="tabUrl"  onclick="setMode('url')">Image URL</button>
+          <button class="mode-tab"        id="tabFile" onclick="setMode('file')">Upload File</button>
+        </div>
+
+        <div id="urlPanel">
+          <div class="field">
+            <div class="field-label">Direct image URL</div>
+            <textarea class="field-textarea" id="imageUrl" rows="2" placeholder="https://example.com/photo.jpg"></textarea>
+          </div>
+        </div>
+
+        <div id="filePanel" style="display:none">
+          <div class="upload-zone" id="dropZone"
+            onclick="document.getElementById('fileInput').click()"
+            ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+            </svg>
+            <p>Drop an image here or <span>browse files</span><br><span style="font-size:10px;color:var(--text3)">JPG, PNG, BMP, GIF · max 4 MB</span></p>
+            <input type="file" id="fileInput" accept="image/*" onchange="onFileSelect(event)">
+          </div>
+          <div class="preview-wrap">
+            <img id="previewImg" class="preview-img">
+            <button class="preview-clear" id="clearBtn" onclick="clearFile()">×</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="sidebar-section">
+        <div class="sec-label">Detection Features</div>
+        <div class="feature-checks">
+          <div class="check-row" onclick="toggleCheck('chkObjects')">
+            <div class="check-box checked" id="chkObjects"></div>
+            <div class="check-label">Objects &amp; Bounding Boxes</div>
+          </div>
+          <div class="check-row" onclick="toggleCheck('chkTags')">
+            <div class="check-box checked" id="chkTags"></div>
+            <div class="check-label">Image Tags</div>
+          </div>
+          <div class="check-row" onclick="toggleCheck('chkDesc')">
+            <div class="check-box checked" id="chkDesc"></div>
+            <div class="check-label">Image Description</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="run-btn" id="runBtn" onclick="runDetection()">
+        <div class="spinner"></div>
+        <span class="btn-label">Run Detection</span>
+      </button>
+
+    </div>
+
+    <!-- ── Main ── -->
+    <div class="main">
+      <div class="main-header">
+        <div>
+          <div class="main-title">Detection Results</div>
+          <div class="main-meta" id="mainMeta">awaiting input</div>
+        </div>
+        <div class="main-actions">
+          <button class="action-btn" id="jsonToggleBtn" onclick="toggleJson()" style="display:none">Raw JSON</button>
+          <button class="action-btn" id="exportBtn" onclick="exportJson()" style="display:none">Export JSON</button>
+        </div>
+      </div>
+
+      <div class="results-scroll" id="resultsScroll">
+        <div class="placeholder">
+          <div class="placeholder-ring">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+          </div>
+          <p>Configure your Azure credentials, select an image source, then click Run Detection.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────
+let mode = 'url';
+let selectedFile = null;
+let lastResult   = null;
+let jsonVisible  = false;
+
+const PALETTE = ['#d4a853','#3ecfa0','#5b9cf6','#e05858','#a87cd4','#e09052','#52c4c4','#e0c052'];
+
+// ── Mode toggle ───────────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.getElementById('urlPanel').style.display  = m === 'url'  ? 'block' : 'none';
+  document.getElementById('filePanel').style.display = m === 'file' ? 'block' : 'none';
+  document.getElementById('tabUrl').className  = 'mode-tab' + (m === 'url'  ? ' active' : '');
+  document.getElementById('tabFile').className = 'mode-tab' + (m === 'file' ? ' active' : '');
+}
+
+// ── Custom checkboxes ─────────────────────────────────────────────
+function toggleCheck(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('checked');
+}
+function isChecked(id) { return document.getElementById(id).classList.contains('checked'); }
+
+// ── File handling ─────────────────────────────────────────────────
+function onDragOver(e) { e.preventDefault(); document.getElementById('dropZone').classList.add('drag'); }
+function onDragLeave(e) { document.getElementById('dropZone').classList.remove('drag'); }
+function onDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+}
+function onFileSelect(e) { if (e.target.files[0]) loadFile(e.target.files[0]); }
+function loadFile(f) {
+  selectedFile = f;
+  const r = new FileReader();
+  r.onload = ev => {
+    const img = document.getElementById('previewImg');
+    img.src = ev.target.result;
+    img.style.display = 'block';
+    document.getElementById('clearBtn').style.display = 'flex';
+  };
+  r.readAsDataURL(f);
+}
+function clearFile() {
+  selectedFile = null;
+  const img = document.getElementById('previewImg');
+  img.src = ''; img.style.display = 'none';
+  document.getElementById('clearBtn').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+}
+
+// ── Detection ─────────────────────────────────────────────────────
+async function runDetection() {
+  const key      = document.getElementById('apiKey').value.trim();
+  const endpoint = document.getElementById('endpoint').value.trim();
+
+  if (!key || !endpoint) { showError('Please enter both your Azure API Key and Endpoint URL.'); return; }
+
+  const features = [];
+  if (isChecked('chkObjects')) features.push('Objects');
+  if (isChecked('chkTags'))    features.push('Tags');
+  if (isChecked('chkDesc'))    features.push('Description');
+  if (!features.length)        features.push('Objects');
+
+  const analyzeUrl = endpoint.replace(/\/$/, '') + '/vision/v3.2/analyze?visualFeatures=' + features.join(',');
+
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  document.getElementById('mainMeta').textContent = 'analyzing image…';
+  document.getElementById('jsonToggleBtn').style.display = 'none';
+  document.getElementById('exportBtn').style.display = 'none';
+
+  try {
+    let res;
+    if (mode === 'url') {
+      const url = document.getElementById('imageUrl').value.trim();
+      if (!url) { showError('Please enter an image URL.'); return; }
+      res = await fetch(analyzeUrl, {
+        method: 'POST',
+        headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+    } else {
+      if (!selectedFile) { showError('Please select or drop an image file.'); return; }
+      const bytes = await selectedFile.arrayBuffer();
+      res = await fetch(analyzeUrl, {
+        method: 'POST',
+        headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/octet-stream' },
+        body: bytes
+      });
+    }
+
+    const data = await res.json();
+    if (!res.ok) throw new Error((data?.error?.message) || `HTTP ${res.status}`);
+    lastResult = data;
+    renderResults(data);
+    document.getElementById('jsonToggleBtn').style.display = 'block';
+    document.getElementById('exportBtn').style.display = 'block';
+  } catch (err) {
+    showError(err.message || 'An unexpected error occurred.');
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+  }
+}
+
+// ── Render ────────────────────────────────────────────────────────
+function renderResults(d) {
+  const objects  = d.objects  || [];
+  const tags     = d.tags     || [];
+  const captions = (d.description || {}).captions || [];
+  const meta     = d.metadata || {};
+
+  document.getElementById('mainMeta').textContent =
+    `${objects.length} object${objects.length !== 1 ? 's' : ''} · ${tags.length} tag${tags.length !== 1 ? 's' : ''} · ${meta.width || '?'}×${meta.height || '?'}px`;
+
+  let html = '';
+
+  // Stats
+  const topConf = objects.length ? Math.max(...objects.map(o => o.confidence * 100)).toFixed(1) + '%' : '—';
+  html += `<div class="stats-row">
+    <div class="stat-card"><div class="stat-val">${objects.length}</div><div class="stat-lbl">Objects Found</div></div>
+    <div class="stat-card"><div class="stat-val">${tags.length}</div><div class="stat-lbl">Tags</div></div>
+    <div class="stat-card"><div class="stat-val">${meta.width || '?'}</div><div class="stat-lbl">Width px</div></div>
+    <div class="stat-card"><div class="stat-val">${topConf}</div><div class="stat-lbl">Top Confidence</div></div>
+  </div>`;
+
+  // Caption
+  if (captions.length) {
+    const cap = captions[0];
+    html += `<div>
+      <div class="block-title">Image Description</div>
+      <div class="caption-card">
+        <div class="caption-text">"${cap.text}"</div>
+        <div class="caption-conf">confidence score: ${(cap.confidence * 100).toFixed(2)}%</div>
+      </div>
+    </div>`;
+  }
+
+  // Objects
+  if (objects.length) {
+    html += `<div>
+      <div class="block-title">Detected Objects</div>
+      <div class="objects-grid">`;
+    objects.forEach((obj, i) => {
+      const conf = (obj.confidence * 100).toFixed(1);
+      const color = PALETTE[i % PALETTE.length];
+      const r = obj.rectangle || {};
+      html += `<div class="obj-card" style="animation-delay:${i * 0.04}s">
+        <div class="obj-head">
+          <div class="obj-dot" style="background:${color}"></div>
+          <div class="obj-name">${obj.object}</div>
+        </div>
+        <div class="conf-bar"><div class="conf-fill" style="width:${conf}%;background:${color}"></div></div>
+        <div class="obj-conf">${conf}% confidence</div>
+        ${r.x !== undefined ? `<div class="obj-rect">x:${r.x} y:${r.y} &nbsp; ${r.w}×${r.h}</div>` : ''}
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  // Tags
+  if (tags.length) {
+    html += `<div>
+      <div class="block-title">Image Tags</div>
+      <div class="tags-cloud">`;
+    tags.forEach((t, i) => {
+      html += `<div class="tag" style="animation-delay:${i * 0.02}s" title="${(t.confidence*100).toFixed(1)}% confidence">${t.name}</div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  // JSON (hidden by default)
+  html += `<div id="jsonSection" style="display:none">
+    <div class="json-block">
+      <div class="json-header">
+        <div class="json-title">Raw API Response</div>
+        <button class="json-copy" onclick="copyJson()">Copy</button>
+      </div>
+      <div class="json-body">
+        <pre class="json-pre">${JSON.stringify(d, null, 2).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('resultsScroll').innerHTML = html;
+  jsonVisible = false;
+}
+
+function showError(msg) {
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('runBtn').classList.remove('loading');
+  document.getElementById('mainMeta').textContent = 'error';
+  document.getElementById('resultsScroll').innerHTML =
+    `<div class="error-card"><p><strong>Error:</strong> ${msg}</p></div>`;
+}
+
+// ── JSON actions ──────────────────────────────────────────────────
+function toggleJson() {
+  const el = document.getElementById('jsonSection');
+  if (!el) return;
+  jsonVisible = !jsonVisible;
+  el.style.display = jsonVisible ? 'block' : 'none';
+  document.getElementById('jsonToggleBtn').textContent = jsonVisible ? 'Hide JSON' : 'Raw JSON';
+}
+
+function copyJson() {
+  if (!lastResult) return;
+  navigator.clipboard.writeText(JSON.stringify(lastResult, null, 2)).then(() => {
+    const btn = document.querySelector('.json-copy');
+    if (btn) { btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 1800); }
+  });
+}
+
+function exportJson() {
+  if (!lastResult) return;
+  const blob = new Blob([JSON.stringify(lastResult, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'azure_detection_result.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
