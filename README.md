@@ -26,4 +26,4 @@ The goal is to learn, build, and experiment with visual data using modern tools.
 
 ---
 
-## 📂 Project Structure
+
